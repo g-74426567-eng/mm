@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>汉字英雄</title>
+    <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5/dist/hanzi-writer.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap');
+
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --primary: #3b82f6;
+            --secondary: #8b5cf6;
+            --success: #22c55e;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --text: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Microsoft YaHei", sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        header {
+            width: 100%;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(30, 41, 59, 0.9);
+            backdrop-filter: blur(10px);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            font-family: 'ZCOOL KuaiLe', cursive;
+            margin: 0;
+            font-size: 1.5rem;
+            color: var(--warning);
+            text-shadow: 0 0 10px rgba(245, 158, 11, 0.5);
+            cursor: pointer;
+        }
+
+        .score-board {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: var(--success);
+            background: rgba(34, 197, 94, 0.1);
+            padding: 5px 15px;
+            border-radius: 20px;
+            border: 1px solid var(--success);
+        }
+
+        .screen {
+            display: none;
+            width: 100%;
+            max-width: 500px;
+            padding: 20px;
+            flex-direction: column;
+            align-items: center;
+            animation: fadeIn 0.3s ease;
+            flex: 1;
+        }
+        .screen.active { display: flex; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Loading Screen */
+        #loading-screen {
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+        .loader-bar {
+            width: 80%;
+            height: 20px;
+            background: var(--card-bg);
+            border-radius: 10px;
+            overflow: hidden;
+            margin-top: 20px;
+            border: 2px solid var(--primary);
+        }
+        .loader-fill {
+            width: 0%;
+            height: 100%;
+            background: var(--success);
+            transition: width 0.2s;
+        }
+        .loading-text { font-size: 1.5rem; color: var(--warning); font-family: 'ZCOOL KuaiLe', cursive; animation: pulse 1s infinite;}
+
+        /* Buttons */
+        .world-btn {
+            width: 100%;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            border: none;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 15px;
+            color: white;
+            font-size: 1.5rem;
+            font-weight: bold;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+            cursor: pointer;
+            transition: transform 0.1s;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .world-btn:active { transform: scale(0.95); }
+        .world-subtitle { font-size: 0.9rem; opacity: 0.8; font-weight: normal; margin-top: 5px;}
+
+        .hall-btn {
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            width: 100%;
+            border: none;
+            border-radius: 15px;
+            padding: 20px;
+            margin-top: 10px;
+            color: white;
+            font-size: 1.5rem;
+            font-weight: bold;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+            cursor: pointer;
+        }
+        .hall-btn:active { transform: scale(0.95); }
+
+        .mode-btn {
+            width: 100%;
+            padding: 25px;
+            margin: 15px 0;
+            border-radius: 20px;
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: white;
+            border: none;
+            cursor: pointer;
+            box-shadow: 0 8px 0 rgba(0,0,0,0.2);
+        }
+        .mode-btn:active { transform: translateY(8px); box-shadow: 0 0 0 rgba(0,0,0,0.2); }
+        .btn-learn { background-color: var(--success); box-shadow: 0 8px 0 #16a34a; }
+        .btn-quiz { background-color: var(--warning); box-shadow: 0 8px 0 #d97706; }
+        .back-btn { margin-top: 20px; background: transparent; color: var(--text-muted); border: 1px solid var(--text-muted); padding: 10px 20px; border-radius: 10px; font-size: 1.2rem; cursor: pointer;}
+
+        /* Learn */
+        #character-target {
+            width: 250px; height: 250px;
+            background: var(--text);
+            border-radius: 20px;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.2), 0 0 15px rgba(255,255,255,0.1);
+            margin-bottom: 20px;
+            touch-action: none;
+        }
+        .instruction-pulse { color: var(--warning); font-size: 1.2rem; font-weight: bold; margin-bottom: 10px; animation: pulse 1s infinite; }
+        @keyframes pulse { 0% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.05); opacity: 0.7; } 100% { transform: scale(1); opacity: 1; } }
+
+        .reveal-card {
+            background: var(--card-bg); border-radius: 20px; padding: 20px; width: 100%; text-align: center; display: none; box-shadow: 0 10px 25px rgba(0,0,0,0.5); animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        @keyframes popIn { 0% { transform: scale(0); } 100% { transform: scale(1); } }
+        .large-image { width: 100%; height: 200px; object-fit: contain; filter: drop-shadow(0 10px 8px rgba(0,0,0,0.3)); }
+        .pinyin-text { font-size: 3rem; color: var(--warning); margin: 10px 0; font-family: 'ZCOOL KuaiLe', cursive; }
+        .next-btn { background: var(--primary); color: white; border: none; padding: 15px 30px; font-size: 1.5rem; border-radius: 15px; width: 100%; margin-top: 15px; font-weight: bold; box-shadow: 0 6px 0 #2563eb; }
+        .next-btn:active { transform: translateY(6px); box-shadow: none; }
+
+        /* Quiz */
+        .combo-text { font-size: 1.5rem; color: var(--warning); font-weight: bold; margin-bottom: 10px; height: 30px; }
+        .quiz-prompt-area { width: 100%; height: 220px; background: var(--card-bg); border-radius: 20px; display: flex; justify-content: center; align-items: center; margin-bottom: 20px; box-shadow: 0 8px 15px rgba(0,0,0,0.3); }
+        .quiz-image { width: 90%; height: 90%; object-fit: contain; }
+        .quiz-char { font-size: 8rem; color: var(--text); font-family: "Microsoft YaHei", sans-serif; }
+        .audio-play-btn { width: 100px; height: 100px; background: var(--primary); border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 4rem; color: white; box-shadow: 0 0 20px rgba(59, 130, 246, 0.5); animation: pulse 1.5s infinite; }
+
+        .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; width: 100%; }
+        .option-btn { background: var(--card-bg); border: 3px solid var(--primary); border-radius: 15px; padding: 20px; font-size: 3rem; color: var(--text); font-weight: bold; display: flex; justify-content: center; align-items: center; transition: all 0.2s; box-shadow: 0 6px 0 rgba(59, 130, 246, 0.4); }
+        .option-btn.image-option { padding: 10px; }
+        .option-btn.image-option img { width: 100%; height: 100px; object-fit: contain; }
+        .option-btn:active { transform: translateY(6px); box-shadow: none; }
+        .option-btn.correct { background: var(--success); border-color: var(--success); color: white; box-shadow: 0 6px 0 #16a34a; }
+        .option-btn.wrong { background: var(--danger); border-color: var(--danger); color: white; box-shadow: 0 6px 0 #b91c1c; }
+
+        .shake { animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both; }
+        @keyframes shake { 10%, 90% { transform: translate3d(-2px, 0, 0); } 20%, 80% { transform: translate3d(4px, 0, 0); } 30%, 50%, 70% { transform: translate3d(-8px, 0, 0); } 40%, 60% { transform: translate3d(8px, 0, 0); } }
+
+        /* Mastery Hall */
+        .mastery-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; width: 100%; max-height: 60vh; overflow-y: auto; padding-right: 5px; }
+        .mastery-card { background: var(--card-bg); border-radius: 10px; padding: 10px; text-align: center; box-shadow: 0 4px 6px rgba(0,0,0,0.2); }
+        .mastery-char { font-size: 2rem; margin-bottom: 5px; font-weight: bold; }
+        .progress-bar-container { width: 100%; height: 8px; background: #334155; border-radius: 4px; overflow: hidden; }
+        .progress-fill { height: 100%; border-radius: 4px; transition: width 0.3s, background-color 0.3s; }
+        /* Levels */
+        .lvl-0 { color: #475569; } .lvl-0 .progress-fill { width: 0%; }
+        .lvl-1 { color: #f8fafc; } .lvl-1 .progress-fill { width: 33%; background-color: var(--danger); }
+        .lvl-2 { color: #f8fafc; } .lvl-2 .progress-fill { width: 66%; background-color: var(--warning); }
+        .lvl-3 { color: var(--warning); text-shadow: 0 0 5px rgba(245,158,11,0.5); } .lvl-3 .progress-fill { width: 100%; background-color: var(--success); }
+
+        /* Custom Modal Overlay */
+        #custom-alert { position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index: 1000; display:none; justify-content:center; align-items:center;}
+        .alert-box { background: var(--card-bg); padding: 30px; border-radius: 20px; text-align: center; border: 4px solid var(--warning); animation: popIn 0.3s;}
+        .alert-text { font-size: 1.5rem; color: white; margin-bottom: 20px;}
+        .alert-btn { background: var(--primary); color:white; border:none; padding: 10px 30px; font-size: 1.2rem; border-radius: 10px; cursor:pointer;}
+
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1 onclick="goHome()">🌟 汉字英雄</h1>
+        <div class="score-board">
+            ⭐ <span id="global-score">0</span>
+        </div>
+    </header>
+
+    <!-- Preloader Screen -->
+    <div id="loading-screen" class="screen active">
+        <div class="loading-text">🚀 加载中...</div>
+        <div class="loader-bar">
+            <div id="loading-progress" class="loader-fill"></div>
+        </div>
+    </div>
+
+    <!-- Screen 1: Home -->
+    <div id="home-screen" class="screen">
+        <h2 style="color: var(--text); margin-bottom: 20px;">🌍 选择世界</h2>
+        <div id="worlds-container" style="width: 100%;"></div>
+        <button class="hall-btn" onclick="showMasteryScreen()">🏆 荣誉殿堂</button>
+    </div>
+
+    <!-- Screen: Mastery Hall -->
+    <div id="mastery-screen" class="screen">
+        <h2 style="color: var(--warning); font-size: 2rem;">🏆 荣誉殿堂</h2>
+        <div class="mastery-grid" id="mastery-grid"></div>
+        <button class="back-btn" onclick="goHome()">⬅️ 返回</button>
+    </div>
+
+    <!-- Screen 2: Mode Select -->
+    <div id="mode-screen" class="screen">
+        <h2 id="selected-world-title" style="color: var(--warning); font-size: 2rem;"></h2>
+        
+        <button class="mode-btn btn-learn" onclick="startLearnMode()">✍️ 描红修炼</button>
+        <button class="mode-btn btn-quiz" onclick="startQuizMode()">⚔️ 极限测验</button>
+        
+        <button class="back-btn" onclick="goHome()">⬅️ 返回</button>
+    </div>
+
+    <!-- Screen 3: Learn -->
+    <div id="learn-screen" class="screen">
+        <div class="instruction-pulse" id="learn-instruction">👇 按笔顺描红！</div>
+        
+        <div id="character-target"></div>
+        
+        <div class="reveal-card" id="reveal-card">
+            <img id="learn-image" class="large-image" src="" alt="">
+            <div id="learn-pinyin" class="pinyin-text"></div>
+            <button class="next-btn" onclick="nextLearnChar()">继续 ➡️</button>
+        </div>
+        
+        <button class="back-btn" onclick="goHome()" style="margin-top: auto;">⬅️ 返回</button>
+    </div>
+
+    <!-- Screen 4: Quiz -->
+    <div id="quiz-screen" class="screen">
+        <div class="combo-text" id="combo-text"></div>
+        
+        <div class="quiz-prompt-area" id="quiz-prompt-area" onclick="replayAudioIfAudioMode()"></div>
+        
+        <div class="options-grid" id="quiz-options"></div>
+
+        <button class="back-btn" onclick="goHome()" style="margin-top: 30px;">⬅️ 返回</button>
+    </div>
+
+    <!-- Custom Alert -->
+    <div id="custom-alert">
+        <div class="alert-box">
+            <div class="alert-text" id="alert-msg"></div>
+            <button class="alert-btn" onclick="closeAlert()">✔️</button>
+        </div>
+    </div>
+
+    <script>
+        const dictionary =[
+            { char: "天", pinyin: "tiān", img: "https://i.postimg.cc/sx9xsgYN/sky.png", world: 1 },
+            { char: "云", pinyin: "yún", img: "https://i.postimg.cc/Dwz03F85/cloud.png", world: 1 },
+            { char: "雨", pinyin: "yǔ", img: "https://i.postimg.cc/yNM8RZnf/rain.png", world: 1 },
+            { char: "日", pinyin: "rì", img: "https://i.postimg.cc/DZ370Kwn/sun.png", world: 1 },
+            { char: "月", pinyin: "yuè", img: "https://i.postimg.cc/bJ0p2FZH/moon.png", world: 1 },
+            { char: "水", pinyin: "shuǐ", img: "https://i.postimg.cc/Jztrdq2g/water.png", world: 1 },
+            { char: "火", pinyin: "huǒ", img: "https://i.postimg.cc/SsbmRpN3/fire.png", world: 1 },
+            { char: "冰", pinyin: "bīng", img: "https://i.postimg.cc/sDs1K5yz/ice.png", world: 1 },
+            { char: "山", pinyin: "shān", img: "https://i.postimg.cc/gJym6BxL/mountain.png", world: 1 },
+            { char: "石", pinyin: "shí", img: "https://i.postimg.cc/nzqcGhPZ/stone.png", world: 1 },
+            { char: "土", pinyin: "tǔ", img: "https://i.postimg.cc/Vv1sGcy8/soil.png", world: 1 },
+            { char: "田", pinyin: "tián", img: "https://i.postimg.cc/hjVP1t5b/field.png", world: 1 },
+            { char: "鸟", pinyin: "niǎo", img: "https://i.postimg.cc/hjXVDThK/bird.png", world: 2 },
+            { char: "飞", pinyin: "fēi", img: "https://i.postimg.cc/Kj9fqxKZ/fly.png", world: 2 },
+            { char: "虫", pinyin: "chóng", img: "https://i.postimg.cc/sxZx8JxC/insect.png", world: 2 },
+            { char: "鱼", pinyin: "yú", img: "https://i.postimg.cc/YqYfL6RB/fish.png", world: 2 },
+            { char: "牛", pinyin: "niú", img: "https://i.postimg.cc/fbr0ry5N/cow.png", world: 2 },
+            { char: "羊", pinyin: "yáng", img: "https://i.postimg.cc/gjRRRpvf/sheep.png", world: 2 },
+            { char: "马", pinyin: "mǎ", img: "https://i.postimg.cc/B6RHXb1D/horse.png", world: 2 },
+            { char: "羽", pinyin: "yǔ", img: "https://i.postimg.cc/hv7vw0vb/feather.png", world: 2 },
+            { char: "子", pinyin: "zǐ", img: "https://i.postimg.cc/9fJDqMs9/child.png", world: 3 },
+            { char: "女", pinyin: "nǚ", img: "https://i.postimg.cc/PJ8JcMJt/woman.png", world: 3 },
+            { char: "心", pinyin: "xīn", img: "https://i.postimg.cc/jdL4qVwN/heart.png", world: 3 },
+            { char: "手", pinyin: "shǒu", img: "https://i.postimg.cc/G2msMYvp/hand.png", world: 3 },
+            { char: "口", pinyin: "kǒu", img: "https://i.postimg.cc/zfjgSpbP/mouth.png", world: 3 },
+            { char: "耳", pinyin: "ěr", img: "https://i.postimg.cc/vmMnVCBN/ear.png", world: 3 },
+            { char: "牙", pinyin: "yá", img: "https://i.postimg.cc/4N7pkzqK/teeth.png", world: 3 },
+            { char: "坐", pinyin: "zuò", img: "https://i.postimg.cc/dQn5tm5g/sit.png", world: 3 },
+            { char: "衣", pinyin: "yī", img: "https://i.postimg.cc/wBJW6CrQ/clothing.png", world: 4 },
+            { char: "伞", pinyin: "sǎn", img: "https://i.postimg.cc/sfKTD9Tn/umbrella.png", world: 4 },
+            { char: "刀", pinyin: "dāo", img: "https://i.postimg.cc/QNSfxkfy/knife.png", world: 4 },
+            { char: "门", pinyin: "mén", img: "https://i.postimg.cc/gknHc9XV/door.png", world: 4 },
+            { char: "车", pinyin: "chē", img: "https://i.postimg.cc/Yqhz2cGW/car.png", world: 4 },
+            { char: "肉", pinyin: "ròu", img: "https://i.postimg.cc/Fs7VFtdb/meat.png", world: 4 },
+            { char: "饭", pinyin: "fàn", img: "https://i.postimg.cc/76JT84Qk/rice.png", world: 4 },
+            { char: "竹", pinyin: "zhú", img: "https://i.postimg.cc/nV7Q3HD4/bamboo.png", world: 4 },
+            { char: "木", pinyin: "mù", img: "https://i.postimg.cc/NFwF3HHp/wood.png", world: 4 },
+            { char: "林", pinyin: "lín", img: "https://i.postimg.cc/v8WcW0Ry/woods.png", world: 4 },
+            { char: "瓜", pinyin: "guā", img: "https://i.postimg.cc/NjbXRpr3/melon.png", world: 4 }
+        ];
+
+        const worldsInfo =[
+            { id: 1, name: "第一世界", desc: "🌿 🌧️ ⛰️" },
+            { id: 2, name: "第二世界", desc: "🦅 🐟 🐎" },
+            { id: 3, name: "第三世界", desc: "👶 ❤️ 👂" },
+            { id: 4, name: "第四世界", desc: "🚗 🍉 👕" }
+        ];
+
+        let currentWorld = 1;
+        let globalScore = parseInt(localStorage.getItem('hanziHeroScore')) || 0;
+        let masteryData = JSON.parse(localStorage.getItem('hanziMastery')) || {};
+        let currentLevelChars =[];
+        
+        let learnIndex = 0;
+        let writer = null;
+
+        let currentQuizAnswer = null;
+        let comboStreak = 0;
+        let isAudioQuiz = false;
+
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx;
+
+        function initData() {
+            dictionary.forEach(d => {
+                if (typeof masteryData[d.char] === 'undefined') masteryData[d.char] = 0;
+            });
+            saveMastery();
+        }
+
+        function saveMastery() {
+            localStorage.setItem('hanziMastery', JSON.stringify(masteryData));
+        }
+
+        function changeMastery(char, amount) {
+            masteryData[char] += amount;
+            if(masteryData[char] > 3) masteryData[char] = 3;
+            if(masteryData[char] < 0) masteryData[char] = 0;
+            saveMastery();
+        }
+
+        function initAudio() {
+            if (!audioCtx) audioCtx = new AudioContext();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function playTone(freq, type, duration, vol) {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        function playSuccessSound() {
+            initAudio();
+            playTone(523.25, 'sine', 0.1, 0.5); 
+            setTimeout(() => playTone(659.25, 'sine', 0.1, 0.5), 100);
+            setTimeout(() => playTone(783.99, 'sine', 0.3, 0.5), 200);
+            if(navigator.vibrate) navigator.vibrate([50, 50, 50]);
+        }
+
+        function playFailSound() {
+            initAudio();
+            playTone(300, 'sawtooth', 0.3, 0.5);
+            setTimeout(() => playTone(250, 'sawtooth', 0.4, 0.5), 150);
+            if(navigator.vibrate) navigator.vibrate(200);
+        }
+
+        function speakChinese(text) {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'zh-CN';
+                utterance.rate = 0.85; 
+                utterance.pitch = 1.1; 
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        function updateScore(points) {
+            globalScore += points;
+            localStorage.setItem('hanziHeroScore', globalScore);
+            document.getElementById('global-score').innerText = globalScore;
+            const scoreEl = document.getElementById('global-score');
+            scoreEl.style.transform = "scale(1.5)";
+            setTimeout(() => scoreEl.style.transform = "scale(1)", 200);
+        }
+
+        function showScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+            initAudio(); 
+        }
+
+        function goHome() { showScreen('home-screen'); }
+
+        function showAlert(msg) {
+            document.getElementById('alert-msg').innerText = msg;
+            document.getElementById('custom-alert').style.display = 'flex';
+        }
+        function closeAlert() { document.getElementById('custom-alert').style.display = 'none'; }
+
+        // IMAGE PRELOADER (The Wisest Solution)
+        window.onload = () => {
+            initData();
+            document.getElementById('global-score').innerText = globalScore;
+            
+            const container = document.getElementById('worlds-container');
+            worldsInfo.forEach(w => {
+                const btn = document.createElement('button');
+                btn.className = 'world-btn';
+                btn.innerHTML = `<div><div>🌍 ${w.name}</div><div class="world-subtitle">${w.desc}</div></div><span>▶️</span>`;
+                btn.onclick = () => selectWorld(w.id);
+                container.appendChild(btn);
+            });
+
+            preloadAssets();
+        };
+
+        function preloadAssets() {
+            let loaded = 0;
+            const total = dictionary.length;
+            const bar = document.getElementById('loading-progress');
+            
+            dictionary.forEach(item => {
+                const img = new Image();
+                img.onload = () => {
+                    loaded++;
+                    bar.style.width = `${(loaded / total) * 100}%`;
+                    if(loaded === total) setTimeout(() => showScreen('home-screen'), 500);
+                };
+                img.onerror = () => {
+                    loaded++; // Proceed even if one fails
+                    if(loaded === total) showScreen('home-screen');
+                }
+                img.src = item.img;
+            });
+        }
+
+        function showMasteryScreen() {
+            const grid = document.getElementById('mastery-grid');
+            grid.innerHTML = '';
+            
+            dictionary.forEach(d => {
+                const level = masteryData[d.char];
+                const card = document.createElement('div');
+                card.className = `mastery-card lvl-${level}`;
+                
+                let icon = "";
+                if(level === 0) icon = "⬛";
+                if(level === 1) icon = "🟥";
+                if(level === 2) icon = "🟨";
+                if(level === 3) icon = "⭐";
+
+                card.innerHTML = `
+                    <div class="mastery-char" onclick="speakChinese('${d.char}')">${d.char}</div>
+                    <div style="font-size:0.8rem; margin-bottom:5px;">${icon}</div>
+                    <div class="progress-bar-container"><div class="progress-fill"></div></div>
+                `;
+                grid.appendChild(card);
+            });
+            showScreen('mastery-screen');
+        }
+
+        function selectWorld(id) {
+            currentWorld = id;
+            currentLevelChars = dictionary.filter(d => d.world === id);
+            document.getElementById('selected-world-title').innerText = "🌍 " + worldsInfo.find(w=>w.id === id).name;
+            showScreen('mode-screen');
+        }
+
+        function startLearnMode() {
+            currentLevelChars.sort(() => Math.random() - 0.5);
+            learnIndex = 0;
+            showScreen('learn-screen');
+            loadLearnChar();
+        }
+
+        function loadLearnChar() {
+            const currentData = currentLevelChars[learnIndex];
+            document.getElementById('reveal-card').style.display = 'none';
+            document.getElementById('learn-instruction').style.display = 'block';
+            document.getElementById('character-target').innerHTML = '';
+
+            writer = HanziWriter.create('character-target', currentData.char, {
+                width: 250, height: 250, padding: 15, strokeColor: '#333', radicalColor: '#3b82f6', outlineColor: '#e2e8f0', drawingColor: '#22c55e', showOutline: true, delayBetweenStrokes: 100
+            });
+
+            writer.quiz({ onComplete: function() { handleTraceComplete(currentData); } });
+        }
+
+        function handleTraceComplete(data) {
+            playSuccessSound();
+            speakChinese(data.char);
+            confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+            
+            updateScore(50); 
+            if(masteryData[data.char] === 0) changeMastery(data.char, 1); // Unlock first level
+
+            document.getElementById('learn-instruction').style.display = 'none';
+            document.getElementById('learn-image').src = data.img;
+            document.getElementById('learn-pinyin').innerText = data.pinyin;
+            document.getElementById('reveal-card').style.display = 'block';
+        }
+
+        function nextLearnChar() {
+            learnIndex++;
+            if(learnIndex >= currentLevelChars.length) {
+                showAlert("🎉 完美！获得 500 颗星星！");
+                updateScore(500);
+                confetti({ particleCount: 300, spread: 100 });
+                goHome();
+            } else {
+                loadLearnChar();
+            }
+        }
+
+        function startQuizMode() {
+            comboStreak = 0;
+            updateComboUI();
+            showScreen('quiz-screen');
+            loadNextQuiz();
+        }
+
+        function loadNextQuiz() {
+            const promptArea = document.getElementById('quiz-prompt-area');
+            const optionsContainer = document.getElementById('quiz-options');
+            promptArea.innerHTML = '';
+            optionsContainer.innerHTML = '';
+            
+            const quizType = Math.floor(Math.random() * 3);
+            isAudioQuiz = (quizType === 1);
+
+            currentQuizAnswer = currentLevelChars[Math.floor(Math.random() * currentLevelChars.length)];
+            
+            let distractors =[];
+            while(distractors.length < 3) {
+                let r = dictionary[Math.floor(Math.random() * dictionary.length)];
+                let alreadyPicked = distractors.some(d => d.char === r.char);
+                let isSameAsAnswer = r.char === currentQuizAnswer.char;
+                
+                // Meticulous Homophone Filter Logic
+                let hasSamePinyinAsAnswer = (r.pinyin === currentQuizAnswer.pinyin);
+                let hasSamePinyinAsOtherDistractor = distractors.some(d => d.pinyin === r.pinyin);
+                let invalidForAudio = isAudioQuiz && (hasSamePinyinAsAnswer || hasSamePinyinAsOtherDistractor);
+
+                if(!isSameAsAnswer && !alreadyPicked && !invalidForAudio) {
+                    distractors.push(r);
+                }
+            }
+            
+            let options =[currentQuizAnswer, ...distractors];
+            options.sort(() => Math.random() - 0.5); 
+
+            if (quizType === 0) {
+                promptArea.innerHTML = `<img src="${currentQuizAnswer.img}" class="quiz-image" />`;
+                options.forEach(opt => {
+                    const btn = document.createElement('button');
+                    btn.className = 'option-btn';
+                    btn.innerText = opt.char;
+                    btn.onclick = () => checkQuizAnswer(opt.char, btn);
+                    optionsContainer.appendChild(btn);
+                });
+            } else if (quizType === 1) {
+                promptArea.innerHTML = `<div class="audio-play-btn">🔊</div>`;
+                speakChinese(currentQuizAnswer.char);
+                options.forEach(opt => {
+                    const btn = document.createElement('button');
+                    btn.className = 'option-btn';
+                    btn.innerText = opt.char;
+                    btn.onclick = () => checkQuizAnswer(opt.char, btn);
+                    optionsContainer.appendChild(btn);
+                });
+            } else {
+                promptArea.innerHTML = `<div class="quiz-char">${currentQuizAnswer.char}</div>`;
+                speakChinese(currentQuizAnswer.char); 
+                options.forEach(opt => {
+                    const btn = document.createElement('button');
+                    btn.className = 'option-btn image-option';
+                    btn.innerHTML = `<img src="${opt.img}" />`;
+                    btn.onclick = () => checkQuizAnswer(opt.char, btn);
+                    optionsContainer.appendChild(btn);
+                });
+            }
+        }
+
+        function replayAudioIfAudioMode() {
+            if(isAudioQuiz && currentQuizAnswer) speakChinese(currentQuizAnswer.char);
+        }
+
+        function checkQuizAnswer(selectedChar, btnElement) {
+            const allBtns = document.querySelectorAll('.option-btn');
+            allBtns.forEach(b => b.style.pointerEvents = 'none');
+
+            if (selectedChar === currentQuizAnswer.char) {
+                btnElement.classList.add('correct');
+                playSuccessSound();
+                speakChinese(currentQuizAnswer.char); 
+                
+                changeMastery(currentQuizAnswer.char, 1);
+
+                comboStreak++;
+                updateComboUI();
+                
+                const pointsEarned = 10 + (comboStreak * 5);
+                updateScore(pointsEarned);
+                
+                if (comboStreak > 2 && comboStreak % 3 === 0) {
+                    confetti({ particleCount: 50, angle: 60, spread: 55, origin: { x: 0 } });
+                    confetti({ particleCount: 50, angle: 120, spread: 55, origin: { x: 1 } });
+                } else {
+                    confetti({ particleCount: 30, spread: 50, origin: { y: 0.8 } });
+                }
+
+                setTimeout(loadNextQuiz, 1000);
+            } else {
+                btnElement.classList.add('wrong');
+                playFailSound();
+                document.getElementById('quiz-screen').classList.add('shake');
+                setTimeout(() => document.getElementById('quiz-screen').classList.remove('shake'), 400);
+                
+                changeMastery(currentQuizAnswer.char, -1);
+
+                comboStreak = 0;
+                updateComboUI();
+                
+                allBtns.forEach(b => {
+                    if (b.innerText === currentQuizAnswer.char) b.classList.add('correct');
+                    if (b.classList.contains('image-option') && b.innerHTML.includes(currentQuizAnswer.img)) b.classList.add('correct');
+                });
+
+                setTimeout(loadNextQuiz, 2000); 
+            }
+        }
+
+        function updateComboUI() {
+            const comboEl = document.getElementById('combo-text');
+            if (comboStreak > 1) {
+                comboEl.innerText = `🔥 连击 x${comboStreak}`;
+                comboEl.style.transform = "scale(1.2)";
+                setTimeout(() => comboEl.style.transform = "scale(1)", 200);
+            } else {
+                comboEl.innerText = "";
+            }
+        }
+    </script>
+</body>
+</html>
